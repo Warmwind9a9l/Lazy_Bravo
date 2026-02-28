@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>项目控制中心 - {{ project.main_title }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        #editor { scrollbar-width: thin; scrollbar-color: #e2e8f0 transparent; }
+        .task-done { text-decoration: line-through; opacity: 0.5; }
+
+        #project-tags-container span {
+        backdrop-filter: blur(4px); /* 背景微模糊，增加高级感 */
+        -webkit-font-smoothing: antialiased;
+        }
+    
+        /* 简单的入场动画 */
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-tag { animation: fadeInScale 0.2s ease-out; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+    <script id="project-data" type="application/json">
+        {
+            "project": {{ project | tojson }},
+            "tasks": {{ tasks | tojson }},
+            "files": {{ files | tojson }},
+            "initialContent": {{ content | tojson }}
+        }
+    </script>
+
+    <div class="flex h-screen overflow-hidden">
+        <aside class="w-72 bg-white border-r border-gray-200 flex flex-col">
+            <div class="p-6 border-b">
+                <a href="/" class="text-xs text-blue-500 hover:text-blue-700 font-bold tracking-widest uppercase">← Back to Dashboard</a>
+                <h2 id="proj-title" class="text-xl font-black text-gray-800 mt-4 truncate">{{ project.main_title }}</h2>
+            </div>
+
+            <div id="task-list" class="flex-1 overflow-y-auto p-4 space-y-2">
+            </div>
+
+            <div class="px-6 py-6 border-t bg-gray-50/80">
+                <h3 class="text-[11px] font-black text-gray-500 uppercase tracking-widest mb-4">项目标签</h3>
+                
+                <div id="project-tags-container" class="flex flex-wrap gap-2.5 min-h-[32px]">
+                </div>
+                
+                <div class="relative mt-5">
+                    <button onclick="toggleTagSelector()" class="flex items-center gap-2 text-xs text-blue-600 hover:text-blue-800 font-bold transition-all bg-blue-50 px-3 py-2 rounded-lg border border-blue-100 w-full justify-center">
+                        <i class="fas fa-tags"></i> 管理所有标签
+                    </button>
+                    
+                    <div id="tag-selector-panel" class="hidden absolute bottom-full mb-2 left-0 w-64 bg-white border border-gray-200 shadow-2xl rounded-2xl p-4 z-50">
+                        <p class="text-[10px] text-gray-400 mb-3 uppercase font-bold tracking-tighter">点击标签进行快速增减</p>
+                        <div id="all-tags-pool" class="flex flex-wrap gap-2 max-h-60 overflow-y-auto pr-1">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+
+        <main class="flex-1 flex flex-col bg-white">
+            <header class="h-16 border-b border-gray-100 px-8 flex items-center justify-between bg-white z-10">
+                <div class="flex items-center gap-4">
+                    <span class="text-sm font-bold text-gray-400">项目文案区</span>
+                    <span id="save-status" class="text-[10px] text-green-500 font-medium opacity-0 transition-opacity">已自动保存</span>
+                </div>
+                <button onclick="openProjectFolder()" class="text-xs bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-md transition text-gray-600">
+                    📂 打开物理目录
+                </button>
+            </header>
+            
+            <div class="flex-1 p-8 overflow-y-auto">
+                <header class="h-16 border-b border-gray-100 bg-white flex items-center px-4 overflow-hidden">
+                    <input type="hidden" id="current-file-id" value="{{ current_file_id }}">
+
+                    <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-2" id="file-tabs">
+                        {% if txt_files %}
+                            {% for f in txt_files %}
+                            <button 
+                                type="button"
+                                onclick="switchFile(this)" 
+                                id="tab-{{ f.id }}"
+                                class="file-tab group flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-xl transition-all duration-200 whitespace-nowrap
+                                    {{ 'bg-blue-600 text-white shadow-md shadow-blue-100 active-tab' if f.id|int == current_file_id|int else 'bg-gray-50 text-gray-500 hover:bg-gray-200' }}"
+                                data-file-id="{{ f.id }}"> <i class="far fa-file-alt opacity-50"></i>
+                                <span class="max-w-[120px] truncate">{{ f.file_name }}</span>
+                            </button>
+                            {% endfor %}
+                        {% else %}
+                            <span class="text-xs text-gray-400 italic">暂无可选文本文件</span>
+                        {% endif %}
+                    </div>
+                </header>
+                <textarea id="editor" 
+                    class="w-full h-full text-lg leading-relaxed text-gray-700 outline-none resize-none placeholder-gray-200"
+                    placeholder="在这里输入脚本文案..."></textarea>
+            </div>
+        </main>
+
+        <aside class="w-72 bg-gray-50 border-l border-gray-200 p-6 space-y-8">
+            <section>
+                <h3 class="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-4">AI 创意增强</h3>
+                <div class="grid gap-3">
+                    <button onclick="callAI('rewrite')" class="group flex items-center gap-3 p-4 bg-white border border-gray-200 rounded-2xl hover:border-blue-400 transition shadow-sm">
+                        <div class="text-blue-500 group-hover:scale-110 transition"><i class="fas fa-magic"></i></div>
+                        <div class="text-left">
+                            <p class="text-sm font-bold text-gray-800">一键润色</p>
+                            <p class="text-[10px] text-gray-400">优化当前文案语气</p>
+                        </div>
+                    </button>
+                </div>
+            </section>
+
+            <section id="preview-section" class="hidden">
+                <h3 class="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-4">封面预览</h3>
+                <div class="relative group rounded-2xl overflow-hidden border border-gray-200 shadow-sm bg-white">
+                    <img id="cover-preview" 
+                        src="" 
+                        alt="封面预览" 
+                        class="w-full h-auto object-cover cursor-zoom-in hover:opacity-90 transition" 
+                        onclick="openLightbox(this.src)">                    
+                    <button onclick="checkPreview()" class="absolute bottom-2 right-2 bg-black/50 text-white p-2 rounded-full backdrop-blur-sm opacity-0 group-hover:opacity-100 transition">
+                        <i class="fas fa-sync-alt text-xs"></i>
+                    </button>
+                </div>
+            </section>
+
+            <section>
+                <h3 class="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-4">自动化流水线</h3>
+                <div class="grid gap-3">
+                    <button id="btn-ps" onclick="runAuto('ps_cover')" class="flex items-center gap-3 p-4 bg-white border border-gray-200 rounded-2xl hover:bg-gray-800 hover:text-white transition group shadow-sm">
+                        <div class="text-blue-400 group-hover:text-blue-300"><i class="fas fa-image"></i></div>
+                        <div class="text-left">
+                            <p class="text-sm font-bold">同步生成封面</p>
+                            <p class="text-[10px] opacity-60">调用本地 PS 模板</p>
+                        </div>
+                    </button>
+                </div>
+            </section>
+        </aside>
+    </div>
+
+    <div id="image-overlay" class="fixed inset-0 bg-black/90 z-[100] hidden flex items-center justify-center p-4 cursor-zoom-out" onclick="closeLightbox()">
+        <button class="absolute top-6 right-6 text-white text-3xl hover:text-gray-300 transition">
+            <i class="fas fa-times"></i>
+        </button>
+        <img id="full-res-image" src="" class="max-w-full max-h-full rounded-lg shadow-2xl transition-transform duration-300" onclick="event.stopPropagation()">
+    </div>
+
+    <script>
+        // 1. 初始化数据
+        const data = JSON.parse(document.getElementById('project-data').textContent);
+        const { project, tasks, files, initialContent } = data;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTasks();
+            initEditor();
+            checkPreview();
+            initTagManager(); // <--- 必须在这里手动开启标签初始化
+        });
+
+        // 2. 渲染任务清单
+        function renderTasks() {
+            const container = document.getElementById('task-list');
+            container.innerHTML = '';
+            tasks.forEach(task => {
+                const item = document.createElement('div');
+                item.className = "flex items-center p-3 rounded-xl hover:bg-gray-100 transition group cursor-pointer";
+                
+                const checkbox = document.createElement('input');
+                checkbox.type = "checkbox";
+                checkbox.checked = task.is_completed === 1;
+                checkbox.className = "w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-0";
+                checkbox.onchange = (e) => toggleTask(task.id, e.target.checked);
+
+                const label = document.createElement('span');
+                label.className = `ml-3 text-sm text-gray-600 ${task.is_completed ? 'task-done' : ''}`;
+                label.textContent = task.task_name;
+
+                item.append(checkbox, label);
+                container.appendChild(item);
+            });
+        }
+
+        // 3. 编辑器逻辑（含自动保存）
+        function initEditor() {
+            const editor = document.getElementById('editor');
+            const saveStatus = document.getElementById('save-status');
+            
+            let timeout = null;
+            editor.addEventListener('input', () => {
+                clearTimeout(timeout);
+                timeout = setTimeout(async () => {
+                    // 【关键】每次保存时，动态读取当前 Tab 对应的 ID
+                    const activeFileId = document.getElementById('current-file-id').value;
+                    
+                    saveStatus.style.opacity = '1';
+                    try {
+                        // 示例：正确的自动保存 Fetch 调用
+                        fetch('/api/save_content', {  // <--- 确保路径与后端一致
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                project_id: "{{ project.id }}",  // 确保传了项目ID
+                                file_id: document.getElementById('current-file-id').value, // 传的是当前文件名
+                                content: editor.value
+                            })
+                        })
+                    } finally {
+                        setTimeout(() => saveStatus.style.opacity = '0', 2000);
+                    }
+                }, 1000); // 停止打字 1 秒后保存
+            });
+        }
+
+        const COVER_NAME = "封面.jpg"; 
+
+        async function checkPreview() {
+            const previewSection = document.getElementById('preview-section');
+            const previewImg = document.getElementById('cover-preview');
+            
+            // 带有时间戳的 URL 防止浏览器缓存旧封面
+            const imageUrl = `/media/${project.id}/get_cover?v=${new Date().getTime()}`;
+            
+            // 使用 Image 对象在后台探测图片是否存在
+            const img = new Image();
+            img.src = imageUrl;
+
+            img.onload = () => {
+                // 只有图片真实存在且加载成功，才显示整个预览区
+                previewImg.src = imageUrl;
+                previewSection.classList.remove('hidden');
+                previewSection.classList.add('animate-tag'); // 加上我们之前写的入场动画
+            };
+
+            img.onerror = () => {
+                // 如果 404 或加载失败，直接隐藏预览区，不留痕迹
+                previewSection.classList.add('hidden');
+            };
+        }
+
+        // 4. 核心交互函数（确保在全局作用域）
+        async function runAuto(type) {
+            if (type === 'ps_cover') {
+                const btn = document.getElementById('btn-ps');
+                const originalContent = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 正在调用PS...';
+                btn.disabled = true;
+
+                try {
+                    const response = await fetch('/api/run_auto', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ type: type, project_id: project.id })
+                    });
+
+                    const result = await response.json();
+                    if (result.status === 'success') {
+                        // 成功后延迟 1 秒检查预览，等待文件写入磁盘完毕
+                        setTimeout(checkPreview, 1000);
+                    } else {
+                        alert("❌ 失败: " + result.message);
+                    }
+                } catch (error) {
+                    alert("❌ 请求失败");
+                } finally {
+                    btn.innerHTML = originalContent;
+                    btn.disabled = false;
+                }
+            }
+        }
+
+        // 页面加载时自动检查一次
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTasks();
+            initEditor();
+            checkPreview(); // 新增
+        });
+
+        async function toggleTask(id, done) {
+            await fetch('/update_task', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({id: id, completed: done})
+            });
+            location.reload(); 
+        }
+
+        function openProjectFolder() {
+            fetch(`/open_folder/${project.id}`);
+        }
+
+        function callAI(type) { alert("AI 功能接口已调用，请查看后端日志。"); }
+
+
+        // 打开大图预览
+        function openLightbox(src) {
+            const overlay = document.getElementById('image-overlay');
+            const fullImg = document.getElementById('full-res-image');
+            
+            // 去掉 URL 里的查询参数（可选，如果你想加载纯净原图）
+            fullImg.src = src;
+            
+            overlay.classList.remove('hidden');
+            // 防止页面滚动
+            document.body.style.overflow = 'hidden';
+            
+            // 简单的入场动画效果
+            fullImg.style.transform = 'scale(0.95)';
+            setTimeout(() => {
+                fullImg.style.transform = 'scale(1)';
+            }, 10);
+        }
+
+        // 关闭大图预览
+        function closeLightbox() {
+            const overlay = document.getElementById('image-overlay');
+            overlay.classList.add('hidden');
+            // 恢复页面滚动
+            document.body.style.overflow = '';
+        }
+
+        // 增加 ESC 键退出功能
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeLightbox();
+        });
+
+        // 全局状态：存储当前项目已有的标签ID
+        let activeTagIds = new Set();
+
+        async function initTagManager() {
+            // 1. 同步初始数据 (从 Python 传过来的 tag_ids)
+            if (project.tag_ids) {
+                activeTagIds = new Set(project.tag_ids);
+            }
+            
+            // 2. 获取标签池并渲染
+            try {
+                const res = await fetch('/api/tags');
+                const allTags = await res.json();
+                refreshTagUI(allTags);
+            } catch (e) {
+                console.error("加载标签池失败", e);
+            }
+        }
+
+        function toggleTagSelector() {
+            const panel = document.getElementById('tag-selector-panel');
+            panel.classList.toggle('hidden');
+        }
+
+        async function handleTagClick(tagId, isActive) {
+            const endpoint = isActive ? 'remove_tag' : 'add_tag';
+            
+            try {
+                const res = await fetch(`/api/project/${project.id}/${endpoint}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ tag_id: tagId })
+                });
+                
+                const result = await res.json();
+                if (result.status === 'success') {
+                    // --- 关键：手动更新 Set 状态 ---
+                    if (isActive) activeTagIds.delete(tagId);
+                    else activeTagIds.add(tagId);
+                    
+                    // 重新请求并渲染
+                    const tagsRes = await fetch('/api/tags');
+                    refreshTagUI(await tagsRes.json());
+                }
+            } catch (e) {
+                console.error("标签操作失败", e);
+            }
+        }
+
+        // 找到脚本中对应的位置，替换成这段
+        function refreshTagUI(allTags) {
+            const container = document.getElementById('project-tags-container');
+            const pool = document.getElementById('all-tags-pool');
+            
+            if (!container || !pool) return;
+            container.innerHTML = '';
+            pool.innerHTML = '';
+
+            allTags.forEach(tag => {
+                const isSelected = activeTagIds.has(tag.id);
+                
+                // 1. 渲染上方展示区：更有设计感的已选标签
+                if (isSelected) {
+                    const span = document.createElement('span');
+                    // 样式更新：半透明背景、淡蓝边框、更精致的字体、微小投影
+                    span.className = `
+                        px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-tight
+                        bg-gradient-to-br from-blue-50 to-blue-100/50 
+                        text-blue-600 border border-blue-200/60 shadow-sm
+                        flex items-center gap-1.5 animate-in fade-in zoom-in duration-300
+                    `;
+                    // 加入一个井号图标或小圆点点缀
+                    span.innerHTML = `<span class="opacity-40 text-[9px]">#</span>${tag.name}`;
+                    container.appendChild(span);
+                }
+
+                // 2. 渲染下方管理面板：更清爽的选择器
+                const pill = document.createElement('button');
+                pill.innerText = tag.name;
+                
+                if (isSelected) {
+                    // 已选中状态：深色渐变、内发光感
+                    pill.className = `
+                        text-[11px] px-3 py-2 rounded-xl transition-all duration-300
+                        bg-blue-600 text-white shadow-md shadow-blue-200 
+                        ring-2 ring-blue-100 ring-offset-1 transform scale-105
+                    `;
+                } else {
+                    // 未选中状态：浅灰底色、悬停微动
+                    pill.className = `
+                        text-[11px] px-3 py-2 rounded-xl transition-all duration-200
+                        bg-gray-50 text-gray-400 border border-gray-100 
+                        hover:bg-white hover:text-blue-500 hover:border-blue-200 hover:shadow-sm
+                    `;
+                }
+                
+                pill.onclick = () => handleTagClick(tag.id, isSelected);
+                pool.appendChild(pill);
+            });
+        }
+
+        // 切换文件函数
+        async function switchFile(element) {
+            // 此时 data-file-id 存储的是文件名
+            const filename = element.getAttribute('data-file-id');
+            const currentIdField = document.getElementById('current-file-id');
+
+            if (currentIdField.value === filename) return;
+
+            const editor = document.getElementById('editor');
+            editor.style.opacity = '0.5';
+
+            try {
+                // 使用 URL 参数传递 project_id 和 filename
+                const res = await fetch(`/api/get_file_content?project_id=${project.id}&filename=${encodeURIComponent(filename)}`);
+                const data = await res.json();
+                
+                if (data.status === 'success') {
+                    editor.value = data.content;
+                    currentIdField.value = filename;
+
+                    // 样式切换逻辑
+                    document.querySelectorAll('.file-tab').forEach(btn => {
+                        btn.classList.remove('bg-blue-600', 'text-white');
+                        btn.classList.add('bg-gray-50', 'text-gray-500');
+                    });
+                    element.classList.add('bg-blue-600', 'text-white');
+                    element.classList.remove('bg-gray-50', 'text-gray-500');
+                }
+            } catch (e) {
+                alert("读取文件失败");
+            } finally {
+                editor.style.opacity = '1';
+            }
+        }
+    </script>
+</body>
+</html>

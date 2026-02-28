@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>工作流看板</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .task-input { display: none; }
+        
+        .task-label {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.5rem 1rem;
+            border-radius: 0.6rem;
+            border: 1px solid #e5e7eb;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            background: white;
+            color: #6b7280;
+            transition: all 0.2s ease;
+        }
+
+        .task-label:hover {
+            border-color: #60a5fa;
+            color: #3b82f6;
+            background-color: #f0f9ff;
+        }
+
+        .task-input:checked + .task-label {
+            background-color: #22c55e;
+            border-color: #16a34a;
+            color: white;
+        }
+        
+        .row-active { border-left: 4px solid #3b82f6; }
+        .row-done { border-left: 4px solid #22c55e; }
+        
+        .tab-active { border-bottom: 2px solid #2563eb; color: #2563eb; font-weight: 700; }
+        .tab-inactive { border-bottom: 2px solid transparent; color: #9ca3af; }
+
+        .project-row { transition: all 0.3s ease; }
+        .project-row:hover { transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
+
+        /* 标签点选样式 */
+        .tag-pill {
+            cursor: pointer;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .tag-pill-unselected { background: #f3f4f6; color: #6b7280; }
+        .tag-pill-unselected:hover { background: #e5e7eb; }
+        .tag-pill-selected { background: #3b82f6; color: white; box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3); }
+    </style>
+</head>
+<body class="bg-gray-50 p-4 md:p-8 text-gray-700">
+    <div class="max-w-5xl mx-auto">
+        <header class="mb-8 flex flex-col md:flex-row justify-between items-end gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-900">项目看板</h1>
+                <p class="text-sm text-gray-400 mt-1">Creative Workflow Manager</p>
+            </div>
+            <nav class="flex border-b w-full md:w-auto">
+                <button onclick="switchTab('recent')" id="tab-recent" class="px-4 py-2 text-sm tab-active">进行中</button>
+                <button onclick="switchTab('all')" id="tab-all" class="px-4 py-2 text-sm tab-inactive">全部</button>
+                <button onclick="switchTab('finished')" id="tab-finished" class="px-4 py-2 text-sm tab-inactive">已完成</button>
+            </nav>
+        </header>
+
+        <div class="bg-white rounded-xl p-4 mb-6 shadow-sm border">
+            <div class="flex flex-wrap gap-3 mb-4">
+                <input id="main_title" type="text" placeholder="项目主标题..." class="flex-1 min-w-[200px] bg-gray-50 px-4 py-2 rounded-lg border outline-none focus:border-blue-400 transition-all">
+                <input id="sub_title" type="text" placeholder="项目副标题..." class="flex-1 min-w-[150px] bg-gray-50 px-4 py-2 rounded-lg border outline-none focus:border-blue-400 transition-all">
+                <div class="flex gap-2 w-full md:w-auto">
+                    <button onclick="addProject('video')" class="flex-1 md:flex-none px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 shadow-sm transition-colors">+ 视频</button>
+                    <button onclick="addProject('photo')" class="flex-1 md:flex-none px-4 py-2 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 shadow-sm transition-colors">+ 照片</button>
+                </div>
+            </div>
+
+            <div class="border-t pt-3">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">选择标签 (点击切换)</span>
+                    <div class="flex gap-2">
+                        <input id="new_tag_name" type="text" placeholder="新标签名..." class="text-xs border rounded-md px-2 py-1 outline-none focus:border-blue-400">
+                        <button onclick="addNewTagToPool()" class="text-xs bg-gray-100 hover:bg-gray-200 px-2 py-1 rounded text-gray-600 font-bold">+ 存入池</button>
+                    </div>
+                </div>
+                <div id="tag-pool" class="flex flex-wrap gap-2">
+                    </div>
+            </div>
+        </div>
+
+        <div id="project-list" class="space-y-3">
+            {% for p in projects %}
+            {% set is_done = (p.status|int == 1) %}
+
+            <div class="project-row bg-white rounded-lg shadow-sm border p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 {{ 'row-done' if is_done else 'row-active' }}" 
+                data-status="{{ p.status if p.status is not none else 0 }}">
+                
+                <div class="min-w-[260px]">
+                    <div class="flex items-center gap-1 text-[14px] text-gray-400 mb-1 font-mono">
+                        <i class="far fa-calendar-alt"></i>
+                        {{ p.display_date }}
+                    </div>
+
+                    <div class="flex items-baseline gap-3 flex-wrap">
+                        <a href="{{ url_for('project_detail', project_id=p.id) }}" class="group hover:text-blue-600 transition-colors">
+                            <span class="font-bold text-gray-800 group-hover:text-blue-600 text-lg">
+                                {{ p.main_title }}
+                            </span>
+                            
+                            {% if p.sub_title %}
+                            <span class="text-gray-500 font-medium text-base ml-1">
+                                {{ p.sub_title }}
+                            </span>
+                            {% endif %}
+                        </a>
+
+                        <span class="px-2 py-0.5 bg-gray-100 rounded text-[10px] text-gray-500 font-mono uppercase tracking-tight">
+                            {{ p.type }}
+                        </span>
+
+                        <span class="finish-badge {{ 'hidden' if not is_done }} text-[10px] text-green-600 bg-green-50 px-1.5 py-0.5 rounded border border-green-200 font-bold uppercase tracking-wider self-center">
+                            DONE
+                        </span>
+                    </div>
+                    
+                    <div class="flex flex-wrap gap-1 mt-1">
+                        {% for t_name in p.tags %}
+                        <span class="text-[10px] bg-blue-50 text-blue-500 px-1.5 py-0.5 rounded border border-blue-100 font-medium">#{{ t_name }}</span>
+                        {% endfor %}
+                    </div>
+                    
+                    <div class="flex items-center gap-4 mt-2 text-xs text-gray-400">
+                        <button class="open-folder-btn hover:text-blue-500 flex items-center gap-1" data-id="{{ p.id }}">
+                            📂 <span class="underline">打开目录</span>
+                        </button>
+                        <button class="delete-project-btn hover:text-red-500 text-gray-400 flex items-center gap-1" data-id="{{ p.id }}" data-title="{{ p.main_title }}">
+                            🗑️ <span class="underline">删除项目</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2 md:justify-end">
+                    {% for t in p.tasks %}
+                    <label class="flex items-center gap-1">
+                        <input type="checkbox" data-task-id="{{ t.id }}" class="task-input" 
+                            {% if t.is_completed|int == 1 %} checked {% endif %} 
+                            onchange="handleToggle(this)">
+                        <span class="task-label text-sm text-gray-600">{{ t.task_name }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+
+    </div>
+
+    <script>
+        let currentView = 'recent';
+        let selectedTagIds = new Set(); // 存储待创建项目的标签ID
+
+        // --- 标签池管理 ---
+        // 修改 index.html 中的 loadTagPool 函数
+        async function loadTagPool() {
+            try {
+                const res = await fetch('/api/tags');
+                const tags = await res.json();
+                const pool = document.getElementById('tag-pool');
+                pool.innerHTML = '';
+                
+                tags.forEach(tag => {
+                    const group = document.createElement('div');
+                    // 关键：group 设为 relative，以便子元素绝对定位
+                    group.className = 'relative flex items-center group';
+
+                    const span = document.createElement('span');
+                    span.innerText = '#' + tag.name;
+                    const isSelected = selectedTagIds.has(tag.id);
+                    
+                    // 移除 pr-6，改为标准的 px-3，确保平时左右对称
+                    span.className = `tag-pill ${isSelected ? 'tag-pill-selected' : 'tag-pill-unselected'} px-3`;
+                    
+                    span.onclick = () => {
+                        const nowSelected = selectedTagIds.has(tag.id);
+                        if (nowSelected) {
+                            selectedTagIds.delete(tag.id);
+                            span.className = 'tag-pill tag-pill-unselected px-3';
+                        } else {
+                            selectedTagIds.add(tag.id);
+                            span.className = 'tag-pill tag-pill-selected px-3';
+                        }
+                    };
+
+                    // 修改点：改为绝对定位，且平时隐藏
+                    const delBtn = document.createElement('button');
+                    delBtn.innerHTML = '×';
+                    // -right-1 让它稍微超出边缘一点，更具灵动感
+                    delBtn.className = 'absolute -right-1 -top-1 bg-red-500 text-white w-4 h-4 rounded-full flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-all transform scale-75 group-hover:scale-100 shadow-sm';
+                    delBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        deleteTagFromPool(tag.id, tag.name);
+                    };
+
+                    group.appendChild(span);
+                    group.appendChild(delBtn);
+                    pool.appendChild(group);
+                });
+            } catch(e) { console.error("加载失败", e); }
+        }
+
+        async function deleteTagFromPool(tagId, tagName) {
+            if (!confirm(`确定要从标签池中永久删除 [#${tagName}] 吗？\n已关联此标签的项目将自动解除关联。`)) {
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/tags/${tagId}`, { method: 'DELETE' });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    selectedTagIds.delete(tagId); // 如果正在选中状态，也将其移除
+                    loadTagPool(); // 重新刷新界面
+                } else {
+                    alert("删除失败: " + data.message);
+                }
+            } catch (err) {
+                alert("网络错误");
+            }
+        }
+
+        async function addNewTagToPool() {
+            const input = document.getElementById('new_tag_name');
+            const name = input.value.trim();
+            if (!name) return;
+            await fetch('/api/tags', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ name: name })
+            });
+            input.value = '';
+            loadTagPool();
+        }
+
+        // --- 项目管理 ---
+        async function addProject(type) {
+            const main = document.getElementById('main_title').value.trim();
+            const sub = document.getElementById('sub_title').value.trim();
+            if(!main) { alert("请输入项目主标题"); return; }
+
+            try {
+                const res = await fetch('/create', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        template: type, 
+                        main_title: main, 
+                        sub_title: sub,
+                        tag_ids: Array.from(selectedTagIds) // 发送选中的标签
+                    })
+                });
+                const data = await res.json();
+                if(data.status === 'success') { location.reload(); }
+            } catch (err) { console.error("创建失败:", err); }
+        }
+
+        // --- 原有逻辑保持 ---
+        function switchTab(view) {
+            currentView = view;
+            ['recent', 'all', 'finished'].forEach(id => {
+                const btn = document.getElementById('tab-' + id);
+                if (btn) btn.className = (id === view) ? "px-4 py-2 text-sm tab-active" : "px-4 py-2 text-sm tab-inactive";
+            });
+            refreshList();
+        }
+
+        function refreshList() {
+            document.querySelectorAll('.project-row').forEach(row => {
+                const status = parseInt(row.dataset.status || 0);
+                let show = (currentView === 'all') || (currentView === 'finished' && status === 1) || (currentView === 'recent' && status === 0);
+                row.classList.toggle('hidden', !show);
+            });
+        }
+
+        async function handleToggle(checkbox) {
+            const row = checkbox.closest('.project-row');
+            try {
+                const res = await fetch('/update_task', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({id: checkbox.dataset.taskId, completed: checkbox.checked ? 1 : 0})
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    row.dataset.status = data.project_status;
+                    if(currentView !== 'all') setTimeout(refreshList, 400);
+                    else location.reload(); // 全局视图建议刷新以同步视觉状态
+                }
+            } catch (err) { checkbox.checked = !checkbox.checked; }
+        }
+
+        document.addEventListener('click', async (e) => {
+            // 处理打开目录（你原有的逻辑）
+            const openBtn = e.target.closest('.open-folder-btn');
+            if (openBtn) {
+                const res = await fetch(`/open_folder/${openBtn.dataset.id}`);
+                const data = await res.json();
+                if(data.status !== 'success') alert("无法打开目录：" + data.message);
+            }
+
+            // --- 新增：处理删除项目 ---
+            const delBtn = e.target.closest('.delete-project-btn');
+            if (delBtn) {
+                const projectId = delBtn.dataset.id;
+                const projectTitle = delBtn.dataset.title;
+
+                // 1. 确认弹窗
+                if (confirm(`确定要删除项目【${projectTitle}】吗？\n此操作将同时删除数据库记录和本地物理文件夹！`)) {
+                    try {
+                        const res = await fetch(`/api/delete_project/${projectId}`, {
+                            method: 'DELETE'
+                        });
+                        const data = await res.json();
+                        
+                        if (data.status === 'success') {
+                            // 2. 动画效果：平滑隐藏并移除 DOM 节点
+                            const row = delBtn.closest('.project-row');
+                            row.style.opacity = '0';
+                            row.style.transform = 'translateX(20px)';
+                            setTimeout(() => row.remove(), 300);
+                        } else {
+                            alert("删除失败：" + data.message);
+                        }
+                    } catch (err) {
+                        console.error("删除请求出错:", err);
+                        alert("请求服务器失败");
+                    }
+                }
+            }
+        });
+
+        window.onload = () => {
+            refreshList();
+            loadTagPool();
+        };
+    </script>
+</body>
+</html>
