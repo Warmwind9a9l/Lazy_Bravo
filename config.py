@@ -1,13 +1,10 @@
-# config.py
 import os
+from pathlib import Path
 
-# --- 基础路径配置 ---
-# 建议使用环境变量或绝对路径
-ROOT_PATH = r"D:\AAA工作区\项目管理"
-DB_FILE = "creative_manager.db"
+ROOT_PATH = os.getenv('LAZY_BRAVO_ROOT_PATH', r"D:\AAA工作区\项目管理")
+DB_FILE = os.path.join(ROOT_PATH, "creative_manager.db")
+SQLITE_TIMEOUT = 20
 
-# --- 项目模板配置 ---
-# 以后增加新业务（如：小红书、直播），直接在这里添加即可
 TEMPLATES = {
     "video": {
         "name": "视频项目",
@@ -25,5 +22,6 @@ TEMPLATES = {
 
 DEFAULT_TAGS = ["抖音", "小红书", "车衣", "窗膜", "改装", "彩绘"]
 
-# --- 数据库配置 ---
-SQLITE_TIMEOUT = 20
+def ensure_directories():
+    Path(ROOT_PATH).mkdir(parents=True, exist_ok=True)
+    Path(DB_FILE).parent.mkdir(parents=True, exist_ok=True)
