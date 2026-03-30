@@ -16,7 +16,7 @@
         <div
           v-for="task in tasks"
           :key="task.id"
-          class="task-item-wrapper"
+          class="task-item-wrapper group"
         >
           <input
             type="checkbox"
@@ -123,7 +123,7 @@
       <section>
         <h3 class="section-title">AI 创意增强</h3>
         <div class="grid gap-3">
-          <button @click="callAI('rewrite')" class="ai-card">
+          <button @click="callAI('rewrite')" class="ai-card group">
             <div class="text-blue-500 group-hover:scale-110 transition">
               <i class="fas fa-magic"></i>
             </div>
@@ -138,7 +138,7 @@
       <!-- 封面预览 -->
       <section id="preview-section" :class="[coverPreviewUrl ? '' : 'hidden']">
         <h3 class="section-title">封面预览</h3>
-        <div class="cover-preview-wrapper">
+        <div class="cover-preview-wrapper group">
           <img
             id="cover-preview"
             :src="coverPreviewUrl"
@@ -164,7 +164,7 @@
             id="btn-ps"
             @click="runAuto('ps_cover')"
             :disabled="isRunningAuto"
-            class="auto-btn"
+            class="auto-btn group"
           >
             <div v-if="isRunningAuto" class="text-blue-400 group-hover:text-blue-300">
               <i class="fas fa-spinner fa-spin"></i>
@@ -183,7 +183,7 @@
             id="btn-tts"
             @click="runTTS"
             :disabled="isRunningTTS"
-            class="auto-btn"
+            class="auto-btn group"
           >
             <div v-if="isRunningTTS" class="text-blue-400 group-hover:text-blue-300">
               <i class="fas fa-spinner fa-spin"></i>
@@ -541,45 +541,10 @@ export default {
 </script>
 
 <style scoped>
-/* 任务项包装器 */
-.task-item-wrapper {
-  @apply flex items-center p-3 rounded-xl hover:bg-gray-100 transition group cursor-pointer;
-}
-
-/* 任务完成样式 */
-.task-done {
-  @apply line-through opacity-50;
-}
-
-/* 项目标签详情 */
-.tag-project-detail {
-  @apply px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-tight
-    bg-gradient-to-br from-blue-50 to-blue-100/50 text-blue-600
-    border border-blue-200/60 shadow-sm flex items-center gap-1.5
-    animate-in fade-in zoom-in duration-300;
-}
-
-/* 标签选择器面板 */
-.tag-selector-panel {
-  @apply absolute bottom-full mb-2 left-0 w-64 bg-white border border-gray-200
-    shadow-2xl rounded-2xl p-4 z-50;
-}
-
-/* 封面预览包装器 */
-.cover-preview-wrapper {
-  @apply relative group rounded-2xl overflow-hidden border border-gray-200
-    shadow-sm bg-white;
-}
-
+/* 封面预览刷新按钮 - 组件特有样式 */
 .cover-preview-wrapper .cover-refresh-btn {
   @apply absolute bottom-2 right-2 bg-black/50 text-white p-2 rounded-full
     backdrop-blur-sm opacity-0 group-hover:opacity-100 transition;
-}
-
-/* 自动化按钮 */
-.auto-btn {
-  @apply flex items-center gap-3 p-4 bg-white border border-gray-200
-    rounded-2xl hover:bg-gray-800 hover:text-white transition group shadow-sm;
 }
 
 /* 编辑器滚动条 */

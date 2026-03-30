@@ -121,7 +121,7 @@
   }
 
   .ai-card {
-    @apply group flex items-center gap-3 p-4 bg-white border border-gray-200 rounded-2xl transition shadow-sm;
+    @apply flex items-center gap-3 p-4 bg-white border border-gray-200 rounded-2xl transition shadow-sm;
   }
 
   .ai-card:hover {
@@ -141,17 +141,17 @@
   }
 
   .cover-preview-wrapper {
-    @apply relative group rounded-2xl overflow-hidden border border-gray-200
+    @apply relative rounded-2xl overflow-hidden border border-gray-200
       shadow-sm bg-white;
   }
 
   .auto-btn {
     @apply flex items-center gap-3 p-4 bg-white border border-gray-200
-      rounded-2xl hover:bg-gray-800 hover:text-white transition group shadow-sm;
+      rounded-2xl hover:bg-gray-800 hover:text-white transition shadow-sm;
   }
 
   .task-item-wrapper {
-    @apply flex items-center p-3 rounded-xl hover:bg-gray-100 transition group cursor-pointer;
+    @apply flex items-center p-3 rounded-xl hover:bg-gray-100 transition cursor-pointer;
   }
 }
 

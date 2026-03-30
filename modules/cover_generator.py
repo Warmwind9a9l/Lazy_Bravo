@@ -4,6 +4,7 @@ import os
 import re
 import pythoncom
 from photoshop import Session
+import config
 
 def clean_val(val):
     """清洗路径和文字中的不可见字符（如 \xa0），防止 COM 报错"""
@@ -61,7 +62,7 @@ def run(info=None):
 
     try:
         # 2. 路径清洗与准备
-        psd_template = Path("D:/AAA工作区/自动化/projectLazy/resources/抖音封面竖.psd")
+        psd_template = Path(config.PSD_TEMPLATE_PATH)
         
         save_dir_raw = clean_val(info.get("封面文件夹绝对路径"))
         result_dir_raw = clean_val(info.get("成品文件夹路径"))

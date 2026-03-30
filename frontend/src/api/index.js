@@ -1,7 +1,10 @@
 import axios from 'axios';
+import { useToast } from 'vue-toastification';
+
+const toast = useToast();
 
 const api = axios.create({
-  baseURL: 'http://localhost:5000',
+  baseURL: 'http://localhost:5001',
   timeout: 10000,
 });
 
@@ -9,7 +12,7 @@ const api = axios.create({
 const handleApiError = (error) => {
   console.error('API调用失败:', error);
   const message = error.response?.data?.message || error.message || '网络错误，请稍后重试';
-  alert(message);
+  toast.error(message);
   throw error;
 };
 
@@ -18,17 +21,17 @@ export const projectApi = {
   // 获取所有项目
   getAllProjects: async () => {
     try {
-      const response = await api.get('/');
+      const response = await api.get('/api/projects');
       return response.data;
     } catch (error) {
       return handleApiError(error);
     }
   },
-  
+
   // 创建项目
   createProject: async (data) => {
     try {
-      const response = await api.post('/create', data);
+      const response = await api.post('/api/projects/create', data);
       if (response.data.status !== 'success') {
         throw new Error(response.data.message || '创建失败');
       }
@@ -37,21 +40,21 @@ export const projectApi = {
       return handleApiError(error);
     }
   },
-  
+
   // 获取项目详情
   getProjectDetail: async (id) => {
     try {
-      const response = await api.get(`/project/${id}`);
+      const response = await api.get(`/api/projects/${id}`);
       return response.data;
     } catch (error) {
       return handleApiError(error);
     }
   },
-  
+
   // 删除项目
   deleteProject: async (id) => {
     try {
-      const response = await api.delete(`/api/delete_project/${id}`);
+      const response = await api.delete(`/api/projects/${id}/delete`);
       if (response.data.status !== 'success') {
         throw new Error(response.data.message || '删除失败');
       }
@@ -60,11 +63,11 @@ export const projectApi = {
       return handleApiError(error);
     }
   },
-  
+
   // 打开项目文件夹
   openProjectFolder: async (id) => {
     try {
-      const response = await api.get(`/open_folder/${id}`);
+      const response = await api.get(`/api/projects/${id}/open_folder`);
       if (response.data.status !== 'success') {
         throw new Error(response.data.message || '打开文件夹失败');
       }
@@ -80,7 +83,7 @@ export const taskApi = {
   // 更新任务状态
   updateTask: async (data) => {
     try {
-      const response = await api.post('/update_task', data);
+      const response = await api.post('/api/tasks/update', data);
       if (response.data.status !== 'success') {
         throw new Error(response.data.message || '更新任务失败');
       }
@@ -187,12 +190,29 @@ export const tagApi = {
 
 // 自动化任务API
 export const autoApi = {
-  // 运行自动化任务
-  runAutoTask: async (data) => {
+  // 生成封面
+  generateCover: async (projectId) => {
     try {
-      const response = await api.post('/api/run_auto', data);
+      const response = await api.post('/api/generate_cover', {
+        project_id: projectId
+      });
       if (response.data.status !== 'success') {
-        throw new Error(response.data.message || '执行任务失败');
+        throw new Error(response.data.message || '生成封面失败');
+      }
+      return response.data;
+    } catch (error) {
+      return handleApiError(error);
+    }
+  },
+  
+  // 生成配音
+  generateTTS: async (projectId) => {
+    try {
+      const response = await api.post('/api/generate_tts', {
+        project_id: projectId
+      });
+      if (response.data.status !== 'success') {
+        throw new Error(response.data.message || '生成配音失败');
       }
       return response.data;
     } catch (error) {

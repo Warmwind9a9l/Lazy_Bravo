@@ -1,9 +1,18 @@
 import os
 from pathlib import Path
 
-ROOT_PATH = os.getenv('LAZY_BRAVO_ROOT_PATH', r"D:\AAA工作区\项目管理")
+ROOT_PATH = os.getenv('LAZY_BRAVO_ROOT_PATH', r"D:\AAA工作区\靶场")
+# TODO 之后要改
 DB_FILE = os.path.join(ROOT_PATH, "creative_manager.db")
 SQLITE_TIMEOUT = 20
+
+# PSD 模板路径
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PSD_TEMPLATE_PATH = os.getenv('LAZY_BRAVO_PSD_TEMPLATE', os.path.join(BASE_DIR, 'resources', '抖音封面竖.psd'))
+
+# TTS 参考音频路径
+TTS_REF_AUDIO = os.path.join(BASE_DIR, 'resources', '参考音色降噪.WAV')
+TTS_REF_TEXT = "从摄像头定位到最后的拼接调校，每一个角度都经过反复校准。"
 
 TEMPLATES = {
     "video": {

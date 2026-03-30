@@ -26,7 +26,7 @@ echo.
 
 echo [3/3] Starting services...
 echo.
-echo Starting backend (port 5000)...
+echo Starting backend (port 5001)...
 start "Lazy Bravo - Backend" cmd /k "cd /d %~dp0 && python app.py"
 
 timeout /t 2 /nobreak > nul
@@ -39,7 +39,7 @@ echo ========================================
 echo   Services Started!
 echo ========================================
 echo.
-echo Backend: http://localhost:5000
+echo Backend: http://localhost:5001
 echo Frontend: http://localhost:5173 (or 5174)
 echo.
 echo Press any key to close this window
