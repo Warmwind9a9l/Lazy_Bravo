@@ -2,10 +2,23 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 import logging
 import threading
+import os
 
 from utils import get_db_connection, handle_errors, validate_project_data, safe_path_join, ps_lock, logger
 import manager
 import config
+
+# 配置日志文件
+log_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'server.log')
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler(log_file, encoding='utf-8'),
+        logging.StreamHandler()  # 同时输出到控制台
+    ]
+)
+logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 CORS(app, resources={
