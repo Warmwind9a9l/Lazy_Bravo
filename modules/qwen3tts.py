@@ -1,4 +1,8 @@
 # modules/qwen3tts.py
+import os
+# 设置 Hugging Face 镜像站
+os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com'
+
 import time
 import torch
 import soundfile as sf
