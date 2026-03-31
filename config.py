@@ -1,10 +1,20 @@
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
+# 加载 .env 文件
+load_dotenv()
+
+# 项目根目录（存储所有项目文件）
 ROOT_PATH = os.getenv('LAZY_BRAVO_ROOT_PATH', r"D:\AAA工作区\靶场")
-# TODO 之后要改
-DB_FILE = os.path.join(ROOT_PATH, "creative_manager.db")
+
+# 数据库路径（独立配置，默认放在项目根目录的 data 子目录）
+DB_PATH = os.getenv('LAZY_BRAVO_DB_PATH', os.path.join(os.path.dirname(__file__), 'data'))
+DB_FILE = os.path.join(DB_PATH, "creative_manager.db")
 SQLITE_TIMEOUT = 20
+
+# 服务端口
+SERVER_PORT = int(os.getenv('LAZY_BRAVO_PORT', '5001'))
 
 # PSD 模板路径
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -13,6 +23,12 @@ PSD_TEMPLATE_PATH = os.getenv('LAZY_BRAVO_PSD_TEMPLATE', os.path.join(BASE_DIR, 
 # TTS 参考音频路径
 TTS_REF_AUDIO = os.path.join(BASE_DIR, 'resources', '参考音色降噪.WAV')
 TTS_REF_TEXT = "从摄像头定位到最后的拼接调校，每一个角度都经过反复校准。"
+
+# ==================== AI 配置 ====================
+AI_BACKEND = os.getenv('LAZY_BRAVO_AI_BACKEND', 'openai')  # dify | openai | ollama
+AI_API_KEY = os.getenv('LAZY_BRAVO_AI_API_KEY', '')
+AI_API_BASE = os.getenv('LAZY_BRAVO_AI_API_BASE', '')  # Dify/OpenAI 兼容端点
+AI_MODEL = os.getenv('LAZY_BRAVO_AI_MODEL', 'gpt-4o-mini')
 
 TEMPLATES = {
     "video": {
@@ -38,4 +54,4 @@ DIFY_WORKFLOW_ID = os.getenv('DIFY_WORKFLOW_ID', '')  # 默认工作流 ID
 
 def ensure_directories():
     Path(ROOT_PATH).mkdir(parents=True, exist_ok=True)
-    Path(DB_FILE).parent.mkdir(parents=True, exist_ok=True)
+    Path(DB_PATH).mkdir(parents=True, exist_ok=True)

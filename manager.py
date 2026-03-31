@@ -26,6 +26,7 @@ def init_db():
     conn = sqlite3.connect(DB_FILE)
     cursor = conn.cursor()
     cursor.execute('PRAGMA journal_mode=WAL;')
+    cursor.execute('PRAGMA foreign_keys = ON;')  # 启用外键约束
     
     cursor.execute('''
     CREATE TABLE IF NOT EXISTS projects (

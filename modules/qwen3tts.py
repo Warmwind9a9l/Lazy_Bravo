@@ -3,6 +3,7 @@ import time
 import torch
 import soundfile as sf
 import logging
+import threading
 from qwen_tts import Qwen3TTSModel
 from pathlib import Path
 
@@ -18,25 +19,30 @@ torch_dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
 # 2. 加载模型（首次运行会自动下载模型）
 model_id = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
 model = None
+model_lock = threading.Lock()  # 线程锁保护 model
 
 def load_model():
-    """加载模型"""
+    """加载模型（带线程锁保护）"""
     global model
-    start_time = time.time()
-    model = Qwen3TTSModel.from_pretrained(
-        model_id,
-        device_map=device,
-        dtype=torch_dtype,
-    )
-    load_time = time.time() - start_time
-    return load_time
+    with model_lock:
+        if model is not None:
+            return 0  # 已加载，直接返回
+        start_time = time.time()
+        model = Qwen3TTSModel.from_pretrained(
+            model_id,
+            device_map=device,
+            dtype=torch_dtype,
+        )
+        load_time = time.time() - start_time
+        return load_time
 
 def preload_model():
     """启动时预加载模型，避免首次调用延迟"""
     global model
-    if model is not None:
-        logger.info("TTS模型已加载，跳过预加载")
-        return 0
+    with model_lock:
+        if model is not None:
+            logger.info("TTS模型已加载，跳过预加载")
+            return 0
     load_time = load_model()
     logger.info(f"TTS模型预加载完成，耗时: {load_time:.2f}秒")
     return load_time
@@ -44,7 +50,7 @@ def preload_model():
 # 3. 定义生成语音函数
 def generate_voice(text, ref_audio, ref_text, instruct="", language="Chinese", output_file=None):
     """生成语音克隆
-    
+
     Args:
         text: 要生成的文本
         ref_audio: 参考音频文件路径
@@ -52,22 +58,23 @@ def generate_voice(text, ref_audio, ref_text, instruct="", language="Chinese", o
         instruct: 生成指令
         language: 语言
         output_file: 输出文件路径
-        
+
     Returns:
         dict: 包含生成结果和耗时信息
     """
-    load_model()
-    
+    load_model()  # 确保模型已加载
+
     first_time = time.time()
-    
-    wavs, sr = model.generate_voice_clone(
-        text=text,
-        instruct=instruct,
-        language=language,
-        ref_audio=ref_audio,
-        ref_text=ref_text,
-    )
-    
+
+    with model_lock:
+        wavs, sr = model.generate_voice_clone(
+            text=text,
+            instruct=instruct,
+            language=language,
+            ref_audio=ref_audio,
+            ref_text=ref_text,
+        )
+
     end_time = time.time()
     all_time = end_time - first_time
     voice_duration = len(wavs[0]) / sr

@@ -158,12 +158,14 @@ def open_folder(project_id):
         if project and os.path.exists(project['folder_path']):
             abs_path = os.path.abspath(project['folder_path'])
 
-            subprocess.Popen(f'explorer "{abs_path}"')
+            subprocess.run(['explorer', abs_path])
 
             try:
                 folder_name = os.path.basename(abs_path)
-                ps_cmd = f'powershell -Command "$wshell = New-Object -ComObject WScript.Shell; $wshell.AppActivate(\'{folder_name}\')"'
-                subprocess.run(ps_cmd, shell=True)
+                subprocess.run([
+                    'powershell', '-Command',
+                    f"$wshell = New-Object -ComObject WScript.Shell; $wshell.AppActivate('{folder_name}')"
+                ])
             except:
                 pass
 

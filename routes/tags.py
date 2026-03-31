@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 from utils import get_db_connection, handle_errors
 
 # 标签 CRUD
-@tags_bp.route('/api/tags', methods=['GET', 'POST', 'DELETE'])
+@tags_bp.route('/api/tags', methods=['GET', 'POST'])
 @handle_errors
 def handle_tags():
     with get_db_connection() as conn:
@@ -18,12 +18,9 @@ def handle_tags():
 
         if request.method == 'POST':
             name = request.json.get('name')
-            conn.execute('INSERT OR IGNORE INTO tags (name) VALUES (?)', (name,))
-            return jsonify({"status": "success"})
-
-        if request.method == 'DELETE':
-            tag_id = request.json.get('id')
-            conn.execute('DELETE FROM tags WHERE id = ?', (tag_id,))
+            if not name or not name.strip():
+                return jsonify({"status": "error", "message": "标签名不能为空"}), 400
+            conn.execute('INSERT OR IGNORE INTO tags (name) VALUES (?)', (name.strip(),))
             return jsonify({"status": "success"})
 
 # 删除单个标签

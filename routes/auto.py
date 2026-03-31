@@ -15,7 +15,14 @@ from modules.cover_generator import run as generate_ps_cover
 @handle_errors
 def generate_cover():
     params = request.json
+
+    # 参数验证
+    if not params:
+        return jsonify({"status": "error", "message": "缺少请求体"}), 400
+
     project_id = params.get('project_id')
+    if project_id is None:
+        return jsonify({"status": "error", "message": "缺少项目 ID"}), 400
 
     with get_db_connection() as conn:
         project = conn.execute('SELECT * FROM projects WHERE id = ?', (project_id,)).fetchone()
@@ -45,7 +52,14 @@ def generate_cover():
 @handle_errors
 def generate_tts():
     params = request.json
+
+    # 参数验证
+    if not params:
+        return jsonify({"status": "error", "message": "缺少请求体"}), 400
+
     project_id = params.get('project_id')
+    if project_id is None:
+        return jsonify({"status": "error", "message": "缺少项目 ID"}), 400
 
     with get_db_connection() as conn:
         project = conn.execute('SELECT * FROM projects WHERE id = ?', (project_id,)).fetchone()

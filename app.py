@@ -40,5 +40,6 @@ if __name__ == '__main__':
     threading.Thread(target=preload_tts_model, daemon=True).start()
     logger.info("TTS 模型预加载任务已启动（后台运行）")
 
-    logger.info(f"服务已启动: http://localhost:5001")
-    app.run(host='0.0.0.0', port=5001, threaded=True)
+    port = config.SERVER_PORT
+    logger.info(f"服务已启动: http://localhost:{port}")
+    app.run(host='0.0.0.0', port=port, threaded=True)

@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from functools import wraps
 from flask import jsonify
 
-import manager
+import config
 
 logging.basicConfig(
     level=logging.INFO,
@@ -26,16 +26,16 @@ def handle_errors(f):
             return f(*args, **kwargs)
         except sqlite3.Error as e:
             logger.error(f"数据库错误: {str(e)}")
-            return {"status": "error", "message": f"数据库错误: {str(e)}"}, 500
+            return jsonify({"status": "error", "message": f"数据库错误: {str(e)}"}), 500
         except Exception as e:
             logger.error(f"未知错误: {str(e)}")
-            return {"status": "error", "message": str(e)}, 500
+            return jsonify({"status": "error", "message": str(e)}), 500
     return wrapper
 
 @contextmanager
 def get_db_connection():
     """数据库连接上下文管理器"""
-    conn = sqlite3.connect(manager.DB_FILE, timeout=20)
+    conn = sqlite3.connect(config.DB_FILE, timeout=config.SQLITE_TIMEOUT)
     conn.execute('PRAGMA journal_mode=WAL;')
     conn.row_factory = sqlite3.Row
     try:

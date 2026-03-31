@@ -15,11 +15,24 @@ def get_file_content():
     project_id = request.args.get('project_id')
     filename = request.args.get('filename')
 
+    # 参数验证
+    if not project_id:
+        return jsonify({"status": "error", "message": "缺少项目 ID"}), 400
+    if not filename:
+        return jsonify({"status": "error", "message": "缺少文件名"}), 400
+
+    # 验证文件名后缀（只允许文本文件）
+    if not filename.lower().endswith('.txt'):
+        return jsonify({"status": "error", "message": "只支持读取文本文件"}), 400
+
     with get_db_connection() as conn:
         project = conn.execute('SELECT folder_path FROM projects WHERE id = ?', (project_id,)).fetchone()
 
+        if not project:
+            return jsonify({"status": "error", "message": "项目不存在"}), 404
+
         if project and filename:
-            full_path = safe_path_join(project['folder_path'], filename)
+            full_path = safe_path_join(project['folder_path'], filename + '.txt')
             if os.path.exists(full_path):
                 with open(full_path, 'r', encoding='utf-8') as f:
                     return jsonify({"status": "success", "content": f.read()})
