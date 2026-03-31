@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mv src/main.js src/main.ts)",
+      "Bash(mv src/router/index.js src/router/index.ts)",
+      "Bash(cd:*)",
+      "Bash(npm run:*)"
+    ]
+  }
+}

@@ -1,9 +1,10 @@
 import { createApp } from 'vue';
+import { createPinia } from 'pinia';
 import App from './App.vue';
 import router from './router';
 import Toast from 'vue-toastification';
 import 'vue-toastification/dist/index.css';
-import './style.css';
+import './styles/main.css';
 
 // Toast 配置
 const toastOptions = {
@@ -20,6 +21,9 @@ const toastOptions = {
 };
 
 const app = createApp(App);
+const pinia = createPinia();
+
+app.use(pinia);
 app.use(router);
 app.use(Toast, toastOptions);
 app.mount('#app');

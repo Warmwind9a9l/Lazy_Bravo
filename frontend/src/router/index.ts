@@ -1,8 +1,8 @@
-import { createRouter, createWebHistory } from 'vue-router';
-import ProjectBoard from '../components/ProjectBoard.vue';
-import ProjectDetail from '../components/ProjectDetail.vue';
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import ProjectBoard from '@/views/ProjectBoard.vue';
+import ProjectDetail from '@/views/ProjectDetail.vue';
 
-const routes = [
+const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'ProjectBoard',
