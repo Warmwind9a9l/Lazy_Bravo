@@ -31,6 +31,11 @@ TEMPLATES = {
 
 DEFAULT_TAGS = ["抖音", "小红书", "车衣", "窗膜", "改装", "彩绘"]
 
+# Dify API 配置
+DIFY_API_KEY = os.getenv('DIFY_API_KEY', '')
+DIFY_API_BASE_URL = os.getenv('DIFY_API_BASE_URL', 'https://api.dify.ai/v1')
+DIFY_WORKFLOW_ID = os.getenv('DIFY_WORKFLOW_ID', '')  # 默认工作流 ID
+
 def ensure_directories():
     Path(ROOT_PATH).mkdir(parents=True, exist_ok=True)
     Path(DB_FILE).parent.mkdir(parents=True, exist_ok=True)
