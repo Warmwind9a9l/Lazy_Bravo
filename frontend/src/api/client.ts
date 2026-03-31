@@ -4,7 +4,13 @@ import { useToast } from 'vue-toastification';
 
 const client: AxiosInstance = axios.create({
   baseURL: 'http://localhost:5001',
-  timeout: 10000,
+  timeout: 30000, // 默认 30 秒
+});
+
+// 长时间操作的客户端（2 分钟超时）
+export const longTimeoutClient: AxiosInstance = axios.create({
+  baseURL: 'http://localhost:5001',
+  timeout: 120000, // 2 分钟
 });
 
 export const handleApiError = (error: unknown): never => {

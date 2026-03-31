@@ -97,3 +97,21 @@ export interface FileContentResponse extends ApiResponse {
 
 /** 视图切换类型 */
 export type ViewType = 'recent' | 'all' | 'finished';
+
+// ============ 任务进度 ============
+
+/** 任务进度状态 */
+export type TaskStatus = 'pending' | 'processing' | 'completed' | 'failed';
+
+/** 任务进度响应 */
+export interface TaskProgress {
+  task_id: string;
+  progress: number;      // 0-100
+  status: TaskStatus;
+  message: string;
+  result?: {
+    success: boolean;
+    message?: string;
+    data?: unknown;
+  };
+}

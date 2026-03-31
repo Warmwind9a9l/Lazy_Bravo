@@ -57,12 +57,6 @@
 
     <!-- 右侧边栏 -->
     <aside class="sidebar-right glass">
-      <!-- 步骤指示器 -->
-      <div class="workflow-section glass-card">
-        <h3 class="section-title">工作流程</h3>
-        <StepIndicator :current-step="currentStep" />
-      </div>
-
       <!-- AI 创意增强 -->
       <section>
         <h3 class="section-title">AI 创意增强</h3>
@@ -92,30 +86,22 @@
       <section>
         <h3 class="section-title">自动化</h3>
         <div class="auto-grid">
-          <button
-            :disabled="isRunningCover"
-            :class="['auto-btn', { disabled: isRunningCover }]"
-            @click="generateCover"
-          >
+          <button class="auto-btn" @click="generateCover">
             <div class="auto-icon">
-              <i :class="isRunningCover ? 'fas fa-spinner fa-spin' : 'fas fa-image'" />
+              <i class="fas fa-image" />
             </div>
             <div class="auto-info">
-              <p class="auto-title">{{ isRunningCover ? '生成中...' : '生成封面' }}</p>
+              <p class="auto-title">生成封面</p>
               <p class="auto-desc">调用 PS 模板</p>
             </div>
           </button>
 
-          <button
-            :disabled="isRunningTts"
-            :class="['auto-btn', { disabled: isRunningTts }]"
-            @click="generateTts"
-          >
+          <button class="auto-btn" @click="generateTts">
             <div class="auto-icon">
-              <i :class="isRunningTts ? 'fas fa-spinner fa-spin' : 'fas fa-microphone'" />
+              <i class="fas fa-microphone" />
             </div>
             <div class="auto-info">
-              <p class="auto-title">{{ isRunningTts ? '生成中...' : '生成配音' }}</p>
+              <p class="auto-title">生成配音</p>
               <p class="auto-desc">使用当前文案</p>
             </div>
           </button>
@@ -125,6 +111,13 @@
 
     <Lightbox :visible="lightboxVisible" :image-url="lightboxUrl" @close="closeLightbox" />
     <ConfirmDialog />
+    <ProgressOverlay
+      :visible="progressVisible"
+      :title="progressTitle"
+      :progress="progressValue"
+      :message="progressMessage"
+      :icon="progressIcon"
+    />
   </div>
 </template>
 
@@ -138,15 +131,16 @@ import { useTagStore, useProjectStore } from '@/stores';
 import { projectApi, taskApi, fileApi, tagApi, autoApi } from '@/api';
 import { useToast } from 'vue-toastification';
 import { useKeyboard } from '@/composables/useKeyboard';
+import { usePolling } from '@/composables/usePolling';
 import type { Project, Task, TxtFile } from '@/types';
 
 import TaskList from '@/components/TaskList.vue';
 import TagManager from '@/components/TagManager.vue';
 import FileTabs from '@/components/FileTabs.vue';
 import ProgressBar from '@/components/ProgressBar.vue';
-import StepIndicator from '@/components/StepIndicator.vue';
 import Lightbox from '@/components/Lightbox.vue';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
+import ProgressOverlay from '@/components/ProgressOverlay.vue';
 
 // Route
 const route = useRoute();
@@ -172,21 +166,21 @@ const isFullscreen = ref(false);
 const coverUrl = ref('');
 const lightboxVisible = ref(false);
 const lightboxUrl = ref('');
-const isRunningCover = ref(false);
-const isRunningTts = ref(false);
+
+// 进度条状态
+const progressVisible = ref(false);
+const progressTitle = ref('');
+const progressValue = ref(0);
+const progressMessage = ref('');
+const progressIcon = ref<'cover' | 'tts' | 'default'>('default');
+
+// 轮询 Hook
+const { simulateProgress } = usePolling();
 
 // Computed
 const projectTags = computed(() => tagStore.tags.filter(t => projectTagIds.value.has(t.id)));
 const completedTaskCount = computed(() => tasks.value.filter(t => t.is_completed === 1).length);
 const wordCount = computed(() => editorContent.value.replace(/\s/g, '').length);
-
-const currentStep = computed(() => {
-  if (!project.value) return 0;
-  if (project.value.status === 1) return 3;
-  if (coverUrl.value) return 2;
-  if (editorContent.value.trim()) return 1;
-  return 0;
-});
 
 // Methods - 数据加载
 const loadProject = async () => {
@@ -264,37 +258,74 @@ const checkCover = () => {
 };
 
 const generateCover = async () => {
-  isRunningCover.value = true;
-  try {
-    const res = await autoApi.generateCover(projectId);
-    if (res.status === 'success') {
-      setTimeout(checkCover, 1000);
-      toast.success('封面生成成功');
-    } else {
-      toast.error(res.message || '生成失败');
+  progressTitle.value = '生成封面';
+  progressIcon.value = 'cover';
+  progressVisible.value = true;
+  progressValue.value = 0;
+  progressMessage.value = '准备中...';
+
+  await simulateProgress(
+    async () => {
+      try {
+        const res = await autoApi.generateCover(projectId);
+        return res.status === 'success';
+      } catch {
+        return false;
+      }
+    },
+    '封面生成',
+    {
+      onProgress: (p, m) => {
+        progressValue.value = p;
+        progressMessage.value = m;
+      },
+      onComplete: () => {
+        setTimeout(checkCover, 1000);
+        toast.success('封面生成成功');
+      },
+      onError: (msg) => {
+        toast.error(msg || '生成失败');
+      }
     }
-  } catch {
-    toast.error('请求失败');
-  } finally {
-    isRunningCover.value = false;
-  }
+  );
+
+  progressVisible.value = false;
 };
 
 const generateTts = async () => {
   await saveFile();
-  isRunningTts.value = true;
-  try {
-    const res = await autoApi.generateTTS(projectId);
-    if (res.status === 'success') {
-      toast.success('配音生成任务已启动');
-    } else {
-      toast.error(res.message || '生成失败');
+
+  progressTitle.value = '生成配音';
+  progressIcon.value = 'tts';
+  progressVisible.value = true;
+  progressValue.value = 0;
+  progressMessage.value = '准备中...';
+
+  await simulateProgress(
+    async () => {
+      try {
+        const res = await autoApi.generateTTS(projectId);
+        return res.status === 'success';
+      } catch {
+        return false;
+      }
+    },
+    '配音生成',
+    {
+      onProgress: (p, m) => {
+        progressValue.value = p;
+        progressMessage.value = m;
+      },
+      onComplete: () => {
+        toast.success('配音生成任务已启动');
+      },
+      onError: (msg) => {
+        toast.error(msg || '生成失败');
+      }
     }
-  } catch {
-    toast.error('请求失败');
-  } finally {
-    isRunningTts.value = false;
-  }
+  );
+
+  progressVisible.value = false;
 };
 
 // Methods - Lightbox
@@ -416,9 +447,6 @@ onUnmounted(() => {
 .sidebar-right {
   @apply w-72 p-6 space-y-6 overflow-y-auto border-l;
   border-color: rgba(255, 255, 255, 0.3);
-}
-.workflow-section {
-  @apply p-4;
 }
 .section-title {
   @apply text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-4;
