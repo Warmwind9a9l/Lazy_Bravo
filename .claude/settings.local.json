@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c \"import config; print\\(f''DIFY_API_KEY: {config.DIFY_API_KEY[:20] if config.DIFY_API_KEY else \"\"未配置\"\"}...''\\); print\\(f''DIFY_API_BASE_URL: {config.DIFY_API_BASE_URL}''\\); print\\(f''DIFY_WORKFLOW_ID: {config.DIFY_WORKFLOW_ID[:20] if config.DIFY_WORKFLOW_ID else \"\"未配置\"\"}...''\\)\")",
+      "Bash(curl -s http://localhost:5001/api/dify/status)",
+      "Bash(curl:*)"
+    ]
+  }
+}
