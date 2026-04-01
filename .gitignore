@@ -2,6 +2,8 @@
 __pycache__/
 *.py[cod]
 *$py.class
+.venv/
+venv/
 
 # Database
 *.db
@@ -22,6 +24,22 @@ Thumbs.db
 .env.development.local
 .env.test.local
 .env.production.local
+
+# Logs
+*.log
+logs/
+
+# Secrets
+*.pem
+*.key
+*.p12
+secrets/
+credentials.json
+service-account.json
+
+# Frontend
+frontend/dist/
+frontend/node_modules/
 
 # Claude worktrees
 .claude/worktrees/
