@@ -115,3 +115,22 @@ export interface TaskProgress {
     data?: unknown;
   };
 }
+
+// ============ TTS 相关 ============
+
+/** TTS 任务状态 */
+export type TtsStatus = 'not_started' | 'processing' | 'completed' | 'failed';
+
+/** TTS 任务结果 */
+export interface TtsResult {
+  voice_duration: number;
+  generate_time: number;
+  audio_path: string;
+}
+
+/** TTS 状态响应 */
+export interface TtsStatusResponse {
+  status: TtsStatus;
+  result?: TtsResult;
+  error?: string;
+}

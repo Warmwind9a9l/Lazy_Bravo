@@ -55,4 +55,4 @@ if __name__ == '__main__':
 
     port = config.SERVER_PORT
     logger.info(f"服务已启动: http://localhost:{port}")
-    app.run(host='0.0.0.0', port=port, threaded=True)
+    app.run(host='0.0.0.0', port=port, threaded=True, debug=True)

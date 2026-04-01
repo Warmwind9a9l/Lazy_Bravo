@@ -10,6 +10,9 @@ logger = logging.getLogger(__name__)
 from utils import get_db_connection, handle_errors, ps_lock
 from modules.cover_generator import run as generate_ps_cover
 
+# TTS 任务状态存储
+tts_tasks = {}  # {project_id: {"status": "processing/completed/failed", "result": {...}}}
+
 # 生成封面
 @auto_bp.route('/api/generate_cover', methods=['POST'])
 @handle_errors
@@ -74,16 +77,18 @@ def generate_tts():
 
     return jsonify({
         "status": "success",
-        "message": "TTS 生成任务已启动，请稍后在项目文件夹的 03_成品 目录中查看结果"
+        "message": "TTS 生成任务已启动，请稍后在项目文件夹的 01_素材 目录中查看结果"
     })
 
 def generate_tts_async(project_id):
     """异步处理TTS生成"""
+    tts_tasks[project_id] = {"status": "processing"}
     try:
         with get_db_connection() as conn:
             project = conn.execute('SELECT * FROM projects WHERE id = ?', (project_id,)).fetchone()
 
         if not project:
+            tts_tasks[project_id] = {"status": "failed", "error": "项目不存在"}
             return
 
         # 从项目文件夹中找到文本文件
@@ -98,12 +103,31 @@ def generate_tts_async(project_id):
 
         if not text_file:
             logger.error(f"项目 {project_id} 中未找到文本文件")
+            tts_tasks[project_id] = {"status": "failed", "error": "未找到文本文件"}
             return
 
         from modules.qwen3tts import generate_from_file
-        tts_output = os.path.join(project['folder_path'], "03_成品", "audio.wav")
+        tts_output = os.path.join(project['folder_path'], "01_素材", "audio.wav")
         result = generate_from_file(text_file, tts_output, instruct="要有起伏")
 
+        tts_tasks[project_id] = {
+            "status": "completed",
+            "result": {
+                "voice_duration": round(result['voice_duration'], 2),
+                "generate_time": round(result['generate_time'], 2),
+                "audio_path": tts_output
+            }
+        }
         logger.info(f"TTS 生成完成: 项目 {project_id}, 时长: {result['voice_duration']:.2f}秒, 生成时间: {result['generate_time']:.2f}秒")
     except Exception as e:
         logger.error(f"TTS 生成崩溃: {e}")
+        tts_tasks[project_id] = {"status": "failed", "error": str(e)}
+
+# 查询 TTS 任务状态
+@auto_bp.route('/api/tts_status/<project_id>')
+@handle_errors
+def get_tts_status(project_id):
+    task = tts_tasks.get(project_id)
+    if not task:
+        return jsonify({"status": "not_started"})
+    return jsonify(task)

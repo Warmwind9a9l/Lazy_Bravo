@@ -32,7 +32,11 @@ def get_file_content():
             return jsonify({"status": "error", "message": "项目不存在"}), 404
 
         if project and filename:
-            full_path = safe_path_join(project['folder_path'], filename + '.txt')
+            # 如果 filename 已经有 .txt 后缀，不再添加
+            if filename.lower().endswith('.txt'):
+                full_path = safe_path_join(project['folder_path'], filename)
+            else:
+                full_path = safe_path_join(project['folder_path'], filename + '.txt')
             if os.path.exists(full_path):
                 with open(full_path, 'r', encoding='utf-8') as f:
                     return jsonify({"status": "success", "content": f.read()})
@@ -107,3 +111,20 @@ def open_file(file_id):
             os.startfile(file_info['file_path'])
             return jsonify({"status": "success"})
         return jsonify({"status": "error", "message": "文件不存在"}), 404
+
+# 获取项目音频
+@files_bp.route('/media/<int:project_id>/get_audio')
+@handle_errors
+def serve_project_audio(project_id):
+    with get_db_connection() as conn:
+        project = conn.execute('SELECT folder_path FROM projects WHERE id = ?', (project_id,)).fetchone()
+
+    if not project or not project['folder_path']:
+        return jsonify({"status": "error", "message": "项目不存在"}), 404
+
+    audio_path = os.path.join(project['folder_path'], "01_素材", "audio.wav")
+
+    if not os.path.exists(audio_path):
+        return jsonify({"status": "error", "message": "音频文件不存在"}), 404
+
+    return send_from_directory(os.path.dirname(audio_path), os.path.basename(audio_path))

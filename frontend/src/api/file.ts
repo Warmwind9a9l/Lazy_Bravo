@@ -1,6 +1,11 @@
 import client, { handleApiError } from './client';
 import type { SaveFileData, FileContentResponse, ApiResponse } from '@/types';
 
+/** 获取音频文件 URL */
+export const getAudioUrl = (projectId: string): string => {
+  return `${client.defaults.baseURL}/media/${projectId}/get_audio`;
+};
+
 export const fileApi = {
   /** 获取文件内容 */
   getFileContent: async (projectId: string, filename: string): Promise<FileContentResponse> => {

@@ -1,7 +1,17 @@
 import client, { longTimeoutClient, handleApiError } from './client';
-import type { ApiResponse, TaskProgress } from '@/types';
+import type { ApiResponse, TaskProgress, TtsStatusResponse } from '@/types';
 
 export const autoApi = {
+  /** 查询 TTS 任务状态 */
+  async getTtsStatus(projectId: string): Promise<TtsStatusResponse> {
+    try {
+      const response = await client.get<TtsStatusResponse>(`/api/tts_status/${projectId}`);
+      return response.data;
+    } catch (error) {
+      return handleApiError(error);
+    }
+  },
+
   /** 启动封面生成任务 */
   async startGenerateCover(projectId: string): Promise<{ task_id: string }> {
     try {

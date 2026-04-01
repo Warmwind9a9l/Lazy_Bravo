@@ -82,6 +82,15 @@
         </div>
       </section>
 
+      <!-- 音频试听 -->
+      <section v-if="hasAudio">
+        <h3 class="section-title">音频试听</h3>
+        <div class="audio-wrapper">
+          <audio :src="audioUrl" controls class="audio-player" @loadedmetadata="onAudioLoaded" />
+          <p class="audio-info" v-if="audioDuration">时长: {{ audioDuration }} 秒</p>
+        </div>
+      </section>
+
       <!-- 自动化流水线 -->
       <section>
         <h3 class="section-title">自动化</h3>
@@ -129,10 +138,11 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useTagStore, useProjectStore } from '@/stores';
 import { projectApi, taskApi, fileApi, tagApi, autoApi } from '@/api';
+import { getAudioUrl } from '@/api/file';
 import { useToast } from 'vue-toastification';
 import { useKeyboard } from '@/composables/useKeyboard';
 import { usePolling } from '@/composables/usePolling';
-import type { Project, Task, TxtFile } from '@/types';
+import type { Project, Task, TxtFile, TtsStatusResponse } from '@/types';
 
 import TaskList from '@/components/TaskList.vue';
 import TagManager from '@/components/TagManager.vue';
@@ -173,6 +183,12 @@ const progressTitle = ref('');
 const progressValue = ref(0);
 const progressMessage = ref('');
 const progressIcon = ref<'cover' | 'tts' | 'default'>('default');
+
+// 音频相关状态
+const hasAudio = ref(false);
+const audioUrl = computed(() => getAudioUrl(projectId));
+const audioDuration = ref(0);
+const isGeneratingTts = ref(false);
 
 // 轮询 Hook
 const { simulateProgress } = usePolling();
@@ -257,6 +273,29 @@ const checkCover = () => {
   img.onerror = () => coverUrl.value = '';
 };
 
+const checkAudio = async () => {
+  try {
+    const response = await fetch(audioUrl.value, { method: 'HEAD' });
+    if (response.ok) {
+      hasAudio.value = true;
+      // 获取音频时长需要加载音频
+      const audio = new Audio(audioUrl.value);
+      audio.addEventListener('loadedmetadata', () => {
+        audioDuration.value = Math.round(audio.duration);
+      });
+    } else {
+      hasAudio.value = false;
+    }
+  } catch {
+    hasAudio.value = false;
+  }
+};
+
+const onAudioLoaded = (e: Event) => {
+  const audio = e.target as HTMLAudioElement;
+  audioDuration.value = Math.round(audio.duration);
+};
+
 const generateCover = async () => {
   progressTitle.value = '生成封面';
   progressIcon.value = 'cover';
@@ -300,32 +339,62 @@ const generateTts = async () => {
   progressVisible.value = true;
   progressValue.value = 0;
   progressMessage.value = '准备中...';
+  isGeneratingTts.value = true;
 
-  await simulateProgress(
-    async () => {
-      try {
-        const res = await autoApi.generateTTS(projectId);
-        return res.status === 'success';
-      } catch {
-        return false;
-      }
-    },
-    '配音生成',
-    {
-      onProgress: (p, m) => {
-        progressValue.value = p;
-        progressMessage.value = m;
-      },
-      onComplete: () => {
-        toast.success('配音生成任务已启动');
-      },
-      onError: (msg) => {
-        toast.error(msg || '生成失败');
-      }
+  // 启动 TTS 任务
+  try {
+    await autoApi.generateTTS(projectId);
+  } catch {
+    progressVisible.value = false;
+    isGeneratingTts.value = false;
+    toast.error('启动任务失败');
+    return;
+  }
+
+  // 轮询任务状态
+  const maxAttempts = 240; // 2 分钟
+  const interval = 1000; // 1 秒
+  let attempts = 0;
+
+  while (attempts < maxAttempts) {
+    attempts++;
+    await new Promise(resolve => setTimeout(resolve, interval));
+
+    const status: TtsStatusResponse = await autoApi.getTtsStatus(projectId);
+
+    // 更新进度显示
+    const progress = Math.min(90, (attempts / maxAttempts) * 100);
+    progressValue.value = progress;
+    progressMessage.value = `正在生成配音... ${Math.round(progress)}%`;
+
+    if (status.status === 'completed') {
+      progressValue.value = 100;
+      progressMessage.value = '配音生成完成';
+      isGeneratingTts.value = false;
+
+      // 更新音频状态
+      hasAudio.value = true;
+      audioDuration.value = status.result?.voice_duration || 0;
+
+      setTimeout(() => {
+        progressVisible.value = false;
+        toast.success(`配音生成完成，时长 ${audioDuration.value} 秒`);
+      }, 500);
+      return;
     }
-  );
 
+    if (status.status === 'failed') {
+      progressVisible.value = false;
+      isGeneratingTts.value = false;
+      toast.error(status.error || '生成失败');
+      return;
+    }
+  }
+
+  // 超时
   progressVisible.value = false;
+  isGeneratingTts.value = false;
+  toast.error('生成超时，请稍后检查');
 };
 
 // Methods - Lightbox
@@ -352,6 +421,7 @@ onMounted(async () => {
   await tagStore.loadTags();
   await loadProject();
   checkCover();
+  checkAudio();
 });
 
 onUnmounted(() => {
@@ -494,6 +564,20 @@ onUnmounted(() => {
   background: rgba(30, 58, 95, 0.85);
   backdrop-filter: blur(8px);
   color: white;
+}
+
+/* 音频试听 */
+.audio-wrapper {
+  @apply rounded-2xl overflow-hidden p-4;
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+.audio-player {
+  @apply w-full;
+}
+.audio-info {
+  @apply text-xs text-gray-500 mt-2 text-center;
 }
 
 /* 自动化按钮 */
