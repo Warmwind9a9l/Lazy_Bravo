@@ -1,6 +1,7 @@
 # routes/files.py
 from flask import Blueprint, request, jsonify, send_from_directory
 import os
+import json
 import logging
 
 files_bp = Blueprint('files', __name__)
@@ -39,7 +40,28 @@ def get_file_content():
                 full_path = safe_path_join(project['folder_path'], filename + '.txt')
             if os.path.exists(full_path):
                 with open(full_path, 'r', encoding='utf-8') as f:
-                    return jsonify({"status": "success", "content": f.read()})
+                    raw_content = f.read()
+
+                # 尝试解析 JSON 格式
+                try:
+                    data = json.loads(raw_content)
+                    # 如果是 JSON 格式，返回结构化数据
+                    return jsonify({
+                        "status": "success",
+                        "content": data.get('content', ''),
+                        "douyin_title": data.get('douyin_title', ''),
+                        "douyin_tags": data.get('douyin_tags', ''),
+                        "format": "json"
+                    })
+                except json.JSONDecodeError:
+                    # 不是 JSON，返回纯文本
+                    return jsonify({
+                        "status": "success",
+                        "content": raw_content,
+                        "douyin_title": "",
+                        "douyin_tags": "",
+                        "format": "text"
+                    })
         return jsonify({"status": "error", "message": "文件不存在"}), 404
 
 # 保存文件内容
@@ -61,8 +83,24 @@ def save_content():
             full_path = safe_path_join(project['folder_path'], filename)
 
             try:
+                # 读取现有文件内容（如果存在）
+                existing_data = {}
+                if os.path.exists(full_path):
+                    with open(full_path, 'r', encoding='utf-8') as f:
+                        raw_content = f.read()
+                    try:
+                        existing_data = json.loads(raw_content)
+                    except json.JSONDecodeError:
+                        # 原文件不是 JSON，将原内容作为 content
+                        existing_data = {'content': raw_content}
+
+                # 合并内容：保留 douyin_title 和 douyin_tags，更新 content
+                existing_data['content'] = content
+
+                # 写入文件（JSON 格式）
                 with open(full_path, 'w', encoding='utf-8') as f:
-                    f.write(content)
+                    json.dump(existing_data, f, ensure_ascii=False, indent=2)
+
                 return jsonify({"status": "success"})
             except Exception as e:
                 return jsonify({"status": "error", "message": str(e)}), 500

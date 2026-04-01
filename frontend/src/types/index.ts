@@ -91,6 +91,9 @@ export interface SaveFileData {
 /** 文件内容响应 */
 export interface FileContentResponse extends ApiResponse {
   content: string;
+  douyin_title: string;
+  douyin_tags: string;
+  format: 'json' | 'text';
 }
 
 // ============ UI 相关 ============

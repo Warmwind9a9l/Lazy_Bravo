@@ -4,3 +4,4 @@ export { taskApi } from './task';
 export { fileApi } from './file';
 export { tagApi } from './tag';
 export { autoApi } from './auto';
+export { difyApi } from './dify';

@@ -78,24 +78,19 @@ class DifyClient:
         response.raise_for_status()
         return response.json()
 
-    def run_workflow(self, inputs, user=None, workflow_id=None):
+    def run_workflow(self, inputs, user=None):
         """
-        执行工作流
+        执行工作流（API Key 已绑定工作流，无需 workflow_id）
 
         Args:
             inputs: 输入变量字典
             user: 用户标识（可选）
-            workflow_id: 工作流 ID（可选，默认使用配置）
 
         Returns:
             dict: 工作流执行结果
         """
         if not self.api_key:
             raise ValueError("DIFY_API_KEY 未配置")
-
-        workflow_id = workflow_id or config.DIFY_WORKFLOW_ID
-        if not workflow_id:
-            raise ValueError("DIFY_WORKFLOW_ID 未配置")
 
         url = f"{self.base_url}/workflows/run"
         payload = {
@@ -104,7 +99,7 @@ class DifyClient:
             'response_mode': 'blocking'
         }
 
-        logger.info(f"执行工作流: {workflow_id}")
+        logger.info(f"执行工作流 API: {url}")
         response = requests.post(url, headers=self.headers, json=payload, timeout=120)
         response.raise_for_status()
         return response.json()
@@ -143,36 +138,33 @@ def get_client():
     return _client
 
 
-def generate_content(title, tags=None, workflow_id=None):
+def generate_content(main_title, sub_title=None, tags=None):
     """
     生成文案内容（便捷函数）
 
     Args:
-        title: 项目标题/主题
+        main_title: 项目主标题
+        sub_title: 项目副标题（可选）
         tags: 标签列表（可选，如 ["抖音", "车衣"]）
-        workflow_id: 工作流 ID（可选）
 
     Returns:
         dict: 包含文案、抖音标题、抖音标签等
     """
     client = get_client()
 
-    inputs = {'title': title}
-    if tags:
-        inputs['tags'] = ','.join(tags) if isinstance(tags, list) else tags
+    inputs = {
+        'main_title': main_title,
+        'sub_title': sub_title or '',
+        'tags': ','.join(tags) if isinstance(tags, list) else (tags or '')
+    }
 
-    # 优先使用工作流，若无配置则使用文本补全
-    if workflow_id or config.DIFY_WORKFLOW_ID:
-        result = client.run_workflow(inputs, workflow_id=workflow_id)
-        outputs = result.get('data', {}).get('outputs', {})
-        return {
-            'content': outputs.get('content', ''),
-            'douyin_title': outputs.get('douyin_title', ''),
-            'douyin_tags': outputs.get('douyin_tags', '')
-        }
-    else:
-        result = client.completion(inputs)
-        return {'content': result.get('answer', '')}
+    result = client.run_workflow(inputs)
+    outputs = result.get('data', {}).get('outputs', {})
+    return {
+        'content': outputs.get('content', ''),
+        'douyin_title': outputs.get('douyin_title', ''),
+        'douyin_tags': outputs.get('douyin_tags', '')
+    }
 
 
 def chat_query(query, conversation_id=None):

@@ -20,15 +20,14 @@ def generate():
     Request Body:
         方式一：直接传入内容
         {
-            "title": "项目标题/主题",
-            "tags": ["标签1", "标签2"],  // 可选
-            "workflow_id": "工作流 ID（可选）"
+            "main_title": "主标题",
+            "sub_title": "副标题",  // 可选
+            "tags": ["标签1", "标签2"]  // 可选
         }
 
         方式二：传入项目ID，自动获取标题和标签，并写入文本文件
         {
             "project_id": 1,  // 项目ID
-            "workflow_id": "工作流 ID（可选）",
             "save_to_file": true  // 可选，默认true，是否写入文件
         }
 
@@ -43,9 +42,13 @@ def generate():
     """
     data = request.json
 
-    # 方式二：通过 project_id 获取信息并写入文件
+    # 方式一：直接传入内容
+    # 方式二：传入 project_id，自动获取标题和标签
     project_id = data.get('project_id')
+    save_to_file = data.get('save_to_file', True)
+
     if project_id:
+        # 方式二：从数据库获取项目信息
         with get_db_connection() as conn:
             project = conn.execute('SELECT * FROM projects WHERE id = ?', (project_id,)).fetchone()
             if not project:
@@ -69,25 +72,19 @@ def generate():
                 if f['file_path'].lower().endswith('.txt'):
                     txt_file = f['file_path']
                     break
-
-        # 组合完整标题
-        full_title = f"{title}_{sub_title}" if sub_title else title
     else:
-        # 方式一：直接传入
-        title = data.get('title')
-        if not title:
-            return jsonify({"status": "error", "message": "title 或 project_id 参数必填"}), 400
-
-        full_title = title
+        # 方式一：直接传入参数
+        title = data.get('main_title') or data.get('title')
+        sub_title = data.get('sub_title', '')
         tags = data.get('tags')
         txt_file = None
 
-    workflow_id = data.get('workflow_id')
-    save_to_file = data.get('save_to_file', True)
+        if not title:
+            return jsonify({"status": "error", "message": "main_title/title 或 project_id 参数必填"}), 400
 
     try:
-        result = generate_content(full_title, tags=tags, workflow_id=workflow_id)
-        logger.info(f"文案生成成功: 标题 '{full_title}', 标签 {tags}")
+        result = generate_content(title, sub_title=sub_title, tags=tags)
+        logger.info(f"文案生成成功: 主标题 '{title}', 副标题 '{sub_title}', 标签 {tags}")
 
         # 写入文件（JSON 格式）
         file_saved = False

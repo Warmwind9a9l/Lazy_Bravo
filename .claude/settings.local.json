@@ -16,7 +16,12 @@
       "Bash(netstat -ano)",
       "Bash(findstr :5001)",
       "Bash(findstr LISTENING)",
-      "Bash(npm install:*)"
+      "Bash(npm install:*)",
+      "WebSearch",
+      "WebFetch(domain:docs.dify.ai)",
+      "Bash(rm D:/work/Lazy_Bravo/frontend/src/components/SidebarRight.vue)",
+      "Bash(rm D:/work/Lazy_Bravo/frontend/src/components/skeleton/TaskSkeleton.vue)",
+      "Bash(npm run:*)"
     ]
   }
 }

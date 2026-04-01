@@ -64,10 +64,35 @@
           <button class="ai-btn" @click="callAI">
             <div class="ai-icon"><i class="fas fa-magic" /></div>
             <div class="ai-info">
-              <p class="ai-title">一键润色</p>
+              <p class="ai-title">一键1润色</p>
               <p class="ai-desc">优化当前文案</p>
             </div>
           </button>
+        </div>
+      </section>
+
+      <!-- 抖音发布信息 -->
+      <section v-if="douyinTitle || douyinTags">
+        <h3 class="section-title">抖音发布信息</h3>
+        <div class="douyin-card">
+          <div v-if="douyinTitle" class="douyin-item">
+            <label class="douyin-label">标题</label>
+            <div class="douyin-content">
+              <span>{{ douyinTitle }}</span>
+              <button class="copy-btn" @click="copyToClipboard(douyinTitle, '标题')">
+                <i class="fas fa-copy" />
+              </button>
+            </div>
+          </div>
+          <div v-if="douyinTags" class="douyin-item">
+            <label class="douyin-label">标签</label>
+            <div class="douyin-content">
+              <span class="tags-text">{{ douyinTags }}</span>
+              <button class="copy-btn" @click="copyToClipboard(douyinTags, '标签')">
+                <i class="fas fa-copy" />
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -137,7 +162,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useTagStore, useProjectStore } from '@/stores';
-import { projectApi, taskApi, fileApi, tagApi, autoApi } from '@/api';
+import { projectApi, taskApi, fileApi, tagApi, autoApi, difyApi } from '@/api';
 import { getAudioUrl } from '@/api/file';
 import { useToast } from 'vue-toastification';
 import { useKeyboard } from '@/composables/useKeyboard';
@@ -169,6 +194,8 @@ const projectTagIds = ref(new Set<number>());
 
 const currentFileId = ref('');
 const editorContent = ref('');
+const douyinTitle = ref('');
+const douyinTags = ref('');
 const saveTimeout = ref<number | null>(null);
 const saveStatusVisible = ref(false);
 const isFullscreen = ref(false);
@@ -216,7 +243,11 @@ const loadFileContent = async (fileId: string) => {
   const file = txtFiles.value.find(f => f.id === fileId);
   if (!file) return;
   const data = await fileApi.getFileContent(projectId, file.file_name);
-  if (data.status === 'success') editorContent.value = data.content;
+  if (data.status === 'success') {
+    editorContent.value = data.content;
+    douyinTitle.value = data.douyin_title || '';
+    douyinTags.value = data.douyin_tags || '';
+  }
 };
 
 // Methods - 文件操作
@@ -262,7 +293,51 @@ const handleTagToggle = async (tagId: number, isActive: boolean) => {
 
 // Methods - 其他操作
 const openFolder = () => projectStore.openProjectFolder(projectId);
-const callAI = () => toast.info('AI 功能接口已调用');
+
+const callAI = async () => {
+  // 先保存当前内容
+  await saveFile();
+
+  progressTitle.value = 'AI 文案生成';
+  progressIcon.value = 'default';
+  progressVisible.value = true;
+  progressValue.value = 0;
+  progressMessage.value = '正在生成文案...';
+
+  try {
+    const res = await difyApi.generateByProject(projectId);
+
+    progressValue.value = 100;
+    progressMessage.value = '生成完成';
+
+    if (res.content) {
+      editorContent.value = res.content;
+      douyinTitle.value = res.douyin_title || '';
+      douyinTags.value = res.douyin_tags || '';
+      toast.success('文案生成成功');
+    } else {
+      toast.warning('文案内容为空，请检查工作流配置');
+    }
+
+    setTimeout(() => {
+      progressVisible.value = false;
+    }, 500);
+  } catch (error) {
+    progressVisible.value = false;
+    toast.error('文案生成失败');
+  }
+};
+
+// 复制到剪贴板
+const copyToClipboard = async (text: string, label: string) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success(`${label}已复制`);
+  } catch {
+    toast.error('复制失败');
+  }
+};
+
 const toggleFullscreen = () => { isFullscreen.value = !isFullscreen.value; };
 
 const checkCover = () => {
@@ -547,6 +622,38 @@ onUnmounted(() => {
 }
 .ai-desc {
   @apply text-[10px] text-gray-400;
+}
+
+/* 抖音发布信息 */
+.douyin-card {
+  @apply rounded-2xl p-4 space-y-3;
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+.douyin-item {
+  @apply space-y-1;
+}
+.douyin-label {
+  @apply text-[10px] font-bold text-gray-400 uppercase tracking-wider;
+}
+.douyin-content {
+  @apply flex items-start gap-2;
+}
+.douyin-content span {
+  @apply flex-1 text-sm text-gray-700 break-all;
+}
+.douyin-content .tags-text {
+  @apply text-xs leading-relaxed;
+}
+.copy-btn {
+  @apply w-7 h-7 flex items-center justify-center rounded-lg shrink-0 transition-all duration-300;
+  background: rgba(30, 58, 95, 0.08);
+  color: #6b7280;
+}
+.copy-btn:hover {
+  background: rgba(30, 58, 95, 0.15);
+  color: #1e3a5f;
 }
 
 /* 封面预览 */
