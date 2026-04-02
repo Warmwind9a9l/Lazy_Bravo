@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # 项目根目录（存储所有项目文件）
-ROOT_PATH = os.getenv('LAZY_BRAVO_ROOT_PATH', r"D:\AAA工作区\靶场")
+ROOT_PATH = os.getenv('LAZY_BRAVO_ROOT_PATH', r"D:\AAA工作区\项目管理")
 
 # 数据库路径（独立配置，默认放在项目根目录的 data 子目录）
 DB_PATH = os.getenv('LAZY_BRAVO_DB_PATH', os.path.join(os.path.dirname(__file__), 'data'))
@@ -55,3 +55,38 @@ DIFY_WORKFLOW_ID = os.getenv('DIFY_WORKFLOW_ID', '')  # 默认工作流 ID
 def ensure_directories():
     Path(ROOT_PATH).mkdir(parents=True, exist_ok=True)
     Path(DB_PATH).mkdir(parents=True, exist_ok=True)
+
+def save_config():
+    """保存 ROOT_PATH 和 DB_PATH 到 .env 文件，保留其他配置"""
+    env_path = os.path.join(os.path.dirname(__file__), '.env')
+
+    # 读取现有配置
+    existing_lines = []
+    if os.path.exists(env_path):
+        with open(env_path, 'r', encoding='utf-8') as f:
+            existing_lines = f.readlines()
+
+    # 更新或添加配置项
+    new_lines = []
+    root_updated = False
+    db_updated = False
+
+    for line in existing_lines:
+        if line.startswith('LAZY_BRAVO_ROOT_PATH='):
+            new_lines.append(f'LAZY_BRAVO_ROOT_PATH={ROOT_PATH}\n')
+            root_updated = True
+        elif line.startswith('LAZY_BRAVO_DB_PATH='):
+            new_lines.append(f'LAZY_BRAVO_DB_PATH={DB_PATH}\n')
+            db_updated = True
+        else:
+            new_lines.append(line)
+
+    # 如果配置项不存在，添加到文件末尾
+    if not root_updated:
+        new_lines.append(f'LAZY_BRAVO_ROOT_PATH={ROOT_PATH}\n')
+    if not db_updated:
+        new_lines.append(f'LAZY_BRAVO_DB_PATH={DB_PATH}\n')
+
+    # 写入文件
+    with open(env_path, 'w', encoding='utf-8') as f:
+        f.writelines(new_lines)

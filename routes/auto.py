@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 
 from utils import get_db_connection, handle_errors, ps_lock
 from modules.cover_generator import run as generate_ps_cover
+import config
 
 # TTS 任务状态存储
 tts_tasks = {}  # {project_id: {"status": "processing/completed/failed", "result": {...}}}
@@ -106,9 +107,32 @@ def generate_tts_async(project_id):
             tts_tasks[project_id] = {"status": "failed", "error": "未找到文本文件"}
             return
 
-        from modules.qwen3tts import generate_from_file
+        # 读取文件内容，只提取 content 字段用于 TTS
+        import json
+        with open(text_file, 'r', encoding='utf-8') as f:
+            raw_content = f.read()
+
+        try:
+            data = json.loads(raw_content)
+            tts_text = data.get('content', raw_content)
+            # content 字段可能又是嵌套的 JSON，需要二次解析
+            try:
+                inner_data = json.loads(tts_text)
+                tts_text = inner_data.get('content', tts_text)
+            except json.JSONDecodeError:
+                pass  # content 不是嵌套JSON，直接使用
+        except json.JSONDecodeError:
+            tts_text = raw_content  # 兼容纯文本格式
+
+        from modules.qwen3tts import generate_voice
         tts_output = os.path.join(project['folder_path'], "01_素材", "audio.wav")
-        result = generate_from_file(text_file, tts_output, instruct="要有起伏")
+        result = generate_voice(
+            text=tts_text,
+            ref_audio=config.TTS_REF_AUDIO,  # 使用默认参考音频
+            ref_text=config.TTS_REF_TEXT,    # 使用默认参考文本
+            instruct="要有起伏",
+            output_file=tts_output
+        )
 
         tts_tasks[project_id] = {
             "status": "completed",

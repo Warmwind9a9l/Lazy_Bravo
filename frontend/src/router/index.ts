@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import ProjectBoard from '@/views/ProjectBoard.vue';
 import ProjectDetail from '@/views/ProjectDetail.vue';
+import Settings from '@/views/Settings.vue';
 
 const routes: RouteRecordRaw[] = [
   {
@@ -13,6 +14,11 @@ const routes: RouteRecordRaw[] = [
     name: 'ProjectDetail',
     component: ProjectDetail,
     props: true
+  },
+  {
+    path: '/settings',
+    name: 'Settings',
+    component: Settings
   }
 ];
 

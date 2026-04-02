@@ -7,6 +7,9 @@
         <p class="page-subtitle">Creative Workflow Manager</p>
       </div>
       <div class="header-actions">
+        <router-link to="/settings" class="settings-btn">
+          <i class="fas fa-cog" />
+        </router-link>
         <ViewTabs v-model="currentView" :counts="viewCounts" />
       </div>
     </header>
@@ -184,6 +187,18 @@ onMounted(async () => {
 }
 .header-actions {
   @apply flex items-center gap-4;
+}
+.settings-btn {
+  @apply w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-300;
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  color: #6b7280;
+}
+.settings-btn:hover {
+  background: rgba(30, 58, 95, 0.08);
+  border-color: rgba(30, 58, 95, 0.2);
+  color: #1e3a5f;
 }
 .new-project-card {
   @apply mb-8 p-6;
