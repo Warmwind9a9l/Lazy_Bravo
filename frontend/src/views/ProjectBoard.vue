@@ -163,7 +163,7 @@ onKey('ctrl+n', () => focusNewProject());
 
 // Lifecycle
 onMounted(async () => {
-  await projectStore.loadProjects();
+  await projectStore.refreshProjects();
   await tagStore.loadTags();
 });
 </script>

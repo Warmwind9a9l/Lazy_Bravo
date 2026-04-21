@@ -106,8 +106,12 @@ def create_project(template_key, main_title, sub_title="", tag_ids=None):
     month_folder = now.strftime("%m")
     day_prefix = now.strftime("%m%d")
     
+    # 项目类型简称映射
+    type_short_name = {"video": "视频", "photo": "摄影"}
+    type_prefix = type_short_name.get(template_key, template_key)
+
     clean_sub_str = f"_{safe_sub}" if safe_sub else ""
-    project_folder_name = f"{day_prefix}_{safe_main}{clean_sub_str}"
+    project_folder_name = f"{day_prefix}_{type_prefix}_{safe_main}{clean_sub_str}"
     
     full_path = os.path.join(ROOT_PATH, year_folder, month_folder, project_folder_name)
 
